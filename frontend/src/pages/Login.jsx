@@ -112,6 +112,37 @@ export default function Login() {
               <span>Sign In</span>
               <ArrowRightIcon size={16} />
             </Button>
+
+            {/* Quick Demo Login Buttons */}
+            <div style={{ marginTop: 'var(--space-4)', paddingTop: 'var(--space-4)', borderTop: '1px solid var(--border-subtle)', textAlign: 'center' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 'var(--space-2)' }}>
+                Quick Demo Access:
+              </div>
+              <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    login('admin@personalizedlearning.edu', 'password123');
+                    navigate('/admin');
+                  }}
+                  className="btn btn-outline btn-sm"
+                  style={{ flex: 1, fontSize: '0.8rem' }}
+                >
+                  Admin Portal 🛡️
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    login('student@personalizedlearning.edu', 'password123');
+                    navigate('/assessment');
+                  }}
+                  className="btn btn-outline btn-sm"
+                  style={{ flex: 1, fontSize: '0.8rem' }}
+                >
+                  Student Quiz 🎯
+                </button>
+              </div>
+            </div>
           </form>
 
           <p className="auth-switch">

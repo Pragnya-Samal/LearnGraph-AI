@@ -233,6 +233,197 @@ export async function fetchStudentProgress(studentId = 1) {
 
 
 /**
+ * Fetch alternative topic study materials (YouTube & Websites)
+ * Used when learner clicks "I'm not ready" or fails assessment (< 40%)
+ */
+export async function fetchAlternativeStudyMaterials(subject, topic) {
+  try {
+    const cleanSubject = encodeURIComponent((subject || '').trim());
+    const cleanTopic = encodeURIComponent((topic || '').trim());
+
+    const response = await fetch(`${API_BASE_URL}/study-materials/${cleanSubject}/${cleanTopic}/alternative`);
+    if (!response.ok) {
+      throw new Error(`Failed to load alternative materials (${response.status})`);
+    }
+
+    const data = await response.json();
+    return {
+      success: true,
+      materials: data.materials || [],
+      count: data.count || 0,
+    };
+  } catch (error) {
+    console.error('fetchAlternativeStudyMaterials Error:', error);
+    return {
+      success: false,
+      materials: [],
+      error: error.message || 'Unable to load alternative materials.',
+    };
+  }
+}
+
+
+/**
+ * Fetch Admin Dashboard summary statistics & subject distributions
+ */
+export async function fetchAdminSummary() {
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/summary`);
+    if (!response.ok) {
+      throw new Error(`Failed to load admin summary (${response.status})`);
+    }
+
+    const data = await response.json();
+    return {
+      success: true,
+      data,
+    };
+  } catch (error) {
+    console.error('fetchAdminSummary Error:', error);
+    return {
+      success: false,
+      data: null,
+      error: error.message || 'Unable to load admin summary.',
+    };
+  }
+}
+
+
+/**
+ * Fetch enrolled students list for Admin Dashboard with optional search & subject filter
+ */
+export async function fetchAdminStudents(search = '', subject = '') {
+  try {
+    const params = new URLSearchParams();
+    if (search && search.trim()) params.append('search', search.trim());
+    if (subject && subject.trim() && subject !== 'all') params.append('subject', subject.trim());
+
+    const url = `${API_BASE_URL}/admin/students?${params.toString()}`;
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Failed to load admin students list (${response.status})`);
+    }
+
+    const data = await response.json();
+    return {
+      success: true,
+      students: data || [],
+    };
+  } catch (error) {
+    console.error('fetchAdminStudents Error:', error);
+    return {
+      success: false,
+      students: [],
+      error: error.message || 'Unable to load students list.',
+    };
+  }
+}
+
+
+/**
+ * Fetch full student detail and drilldown for Admin view
+ */
+export async function fetchAdminStudentDetail(studentId) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/students/${studentId}`);
+    if (!response.ok) {
+      throw new Error(`Failed to load student detail (${response.status})`);
+    }
+
+    const data = await response.json();
+    return {
+      success: true,
+      detail: data,
+    };
+  } catch (error) {
+    console.error('fetchAdminStudentDetail Error:', error);
+    return {
+      success: false,
+      detail: null,
+      error: error.message || 'Unable to load student detail.',
+    };
+  }
+}
+
+
+/**
+ * Enroll a student in a subject (Admin action)
+ */
+export async function enrollStudent(studentId, subject, status = 'Active') {
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/students/enroll`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        student_id: Number(studentId),
+        subject,
+        status,
+      }),
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.detail || `Failed to enroll student (${response.status})`);
+    }
+
+    const data = await response.json();
+    return {
+      success: true,
+      data,
+    };
+  } catch (error) {
+    console.error('enrollStudent Error:', error);
+    return {
+      success: false,
+      error: error.message || 'Unable to enroll student.',
+    };
+  }
+}
+
+
+/**
+ * Register a new student in the backend database with course enrollment and timestamp
+ */
+export async function registerStudentApi({ name, email, rollNumber, branch, subject, password }) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name,
+        email,
+        roll_number: rollNumber,
+        branch,
+        subject: subject || 'OOPS',
+        password: password || 'password123',
+      }),
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.detail || `Registration failed (${response.status})`);
+    }
+
+    const data = await response.json();
+    return {
+      success: true,
+      data: data.student,
+    };
+  } catch (error) {
+    console.error('registerStudentApi Error:', error);
+    return {
+      success: false,
+      error: error.message || 'Unable to register student account.',
+    };
+  }
+}
+
+
+/**
  * Fetch old/static assessment questions (Kept for backwards compatibility)
  */
 export async function fetchAssessmentQuestions(subject, topic) {

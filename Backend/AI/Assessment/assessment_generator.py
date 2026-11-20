@@ -151,39 +151,42 @@ def generate_topic_quiz(
     if not pool:
         pool = find_topic_questions("OOPS", "Classes and Objects")
 
-    easy_pool = [q for q in pool if q.get("difficulty") == "Easy"]
-    med_pool = [q for q in pool if q.get("difficulty") == "Medium"]
-    hard_pool = [q for q in pool if q.get("difficulty") == "Hard"]
+    if len(pool) == number_of_questions:
+        selected_questions = [randomize_question(q, topic) for q in pool]
+    else:
+        easy_pool = [q for q in pool if q.get("difficulty") == "Easy"]
+        med_pool = [q for q in pool if q.get("difficulty") == "Medium"]
+        hard_pool = [q for q in pool if q.get("difficulty") == "Hard"]
 
-    # Fallback if pools are empty
-    if not easy_pool:
-        easy_pool = pool[:len(pool)//3] or pool
-    if not med_pool:
-        med_pool = pool[len(pool)//3:2*len(pool)//3] or pool
-    if not hard_pool:
-        hard_pool = pool[2*len(pool)//3:] or pool
+        # Fallback if pools are empty
+        if not easy_pool:
+            easy_pool = pool[:len(pool)//3] or pool
+        if not med_pool:
+            med_pool = pool[len(pool)//3:2*len(pool)//3] or pool
+        if not hard_pool:
+            hard_pool = pool[2*len(pool)//3:] or pool
 
-    n_easy = number_of_questions // 3
-    n_med = number_of_questions // 3
-    n_hard = number_of_questions - n_easy - n_med
+        n_easy = number_of_questions // 3
+        n_med = number_of_questions // 3
+        n_hard = number_of_questions - n_easy - n_med
 
-    def sample_from_pool(sub_pool, count):
-        if not sub_pool:
-            return []
-        sample_size = min(count, len(sub_pool))
-        picked = random.sample(sub_pool, sample_size)
-        while len(picked) < count:
-            picked.append(random.choice(sub_pool))
-        random.shuffle(picked)
-        return [randomize_question(q, topic) for q in picked]
+        def sample_from_pool(sub_pool, count):
+            if not sub_pool:
+                return []
+            sample_size = min(count, len(sub_pool))
+            picked = random.sample(sub_pool, sample_size)
+            while len(picked) < count:
+                picked.append(random.choice(sub_pool))
+            random.shuffle(picked)
+            return [randomize_question(q, topic) for q in picked]
 
-    chosen_easy = sample_from_pool(easy_pool, n_easy)
-    chosen_med = sample_from_pool(med_pool, n_med)
-    chosen_hard = sample_from_pool(hard_pool, n_hard)
+        chosen_easy = sample_from_pool(easy_pool, n_easy)
+        chosen_med = sample_from_pool(med_pool, n_med)
+        chosen_hard = sample_from_pool(hard_pool, n_hard)
 
-    # Combine in strict Easy -> Medium -> Hard sequence
-    selected_questions = chosen_easy + chosen_med + chosen_hard
-    selected_questions.sort(key=lambda q: DIFFICULTY_RANK.get(q.get("difficulty", "Easy"), 0))
+        # Combine in strict Easy -> Medium -> Hard sequence
+        selected_questions = chosen_easy + chosen_med + chosen_hard
+        selected_questions.sort(key=lambda q: DIFFICULTY_RANK.get(q.get("difficulty", "Easy"), 0))
 
     return {
         "subject": subject_key,

@@ -15,6 +15,7 @@ import {
   UserIcon,
   LogOutIcon,
   TargetIcon,
+  ShieldIcon,
 } from './Icons';
 
 export default function Navbar() {
@@ -68,6 +69,11 @@ export default function Navbar() {
               <CompassIcon size={16} />
               <span>Knowledge Map</span>
             </Link>
+            <Link to="/admin" className={`nav-link ${isActive('/admin') ? 'active' : ''}`} style={{ color: isActive('/admin') ? 'var(--primary)' : 'inherit' }}>
+              <ShieldIcon size={16} />
+              <span>Admin</span>
+              <span className="badge badge-secondary" style={{ fontSize: '0.65rem', padding: '1px 5px', marginLeft: '2px' }}>Portal</span>
+            </Link>
           </nav>
         )}
 
@@ -103,6 +109,16 @@ export default function Navbar() {
 
                 {profileDropdownOpen && (
                   <div className="navbar-dropdown-menu">
+                    <div style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-subtle)', marginBottom: '0.25rem' }}>
+                      <div style={{ fontWeight: '700', fontSize: '0.85rem', color: 'var(--text-primary)' }}>{user.name}</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{user.email}</div>
+                      {(user.role === 'admin' || user.email === 'admin@personalizedlearning.edu' || user.name?.toLowerCase().includes('pragnya')) && (
+                        <span className="badge badge-primary" style={{ fontSize: '0.65rem', padding: '1px 5px', marginTop: '0.25rem', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+                          <ShieldIcon size={10} />
+                          <span>Admin 🛡️</span>
+                        </span>
+                      )}
+                    </div>
                     <Link
                       to="/profile"
                       className="dropdown-item"
@@ -110,6 +126,14 @@ export default function Navbar() {
                     >
                       <UserIcon size={16} />
                       <span>Profile</span>
+                    </Link>
+                    <Link
+                      to="/admin"
+                      className="dropdown-item"
+                      onClick={() => setProfileDropdownOpen(false)}
+                    >
+                      <ShieldIcon size={16} />
+                      <span>Admin Portal</span>
                     </Link>
                     <hr className="dropdown-divider" />
                     <button onClick={handleLogout} className="dropdown-item logout">
@@ -184,6 +208,14 @@ export default function Navbar() {
           >
             <CompassIcon size={18} />
             <span>Knowledge Map</span>
+          </Link>
+          <Link
+            to="/admin"
+            className={`mobile-nav-link ${isActive('/admin') ? 'active' : ''}`}
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <ShieldIcon size={18} />
+            <span>Admin Portal</span>
           </Link>
           <hr className="dropdown-divider" />
           <Link

@@ -13,6 +13,7 @@ import Learning from './pages/Learning';
 import Progress from './pages/Progress';
 import Profile from './pages/Profile';
 import KnowledgeMap from './pages/KnowledgeMap';
+import AdminDashboard from './pages/AdminDashboard';
 
 function AppWithAuth() {
   const { user } = useAuth();
@@ -30,6 +31,7 @@ function AppWithAuth() {
             <Route path="/progress" element={<ProtectedRoute><Progress /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
             <Route path="/knowledge-map" element={<ProtectedRoute><KnowledgeMap /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

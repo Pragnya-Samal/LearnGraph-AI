@@ -10,6 +10,7 @@ import {
   generateTopicQuiz,
   submitGeneratedAssessment,
   fetchStudyMaterials,
+  fetchAlternativeStudyMaterials,
 } from '../services/api';
 import { useLearning } from '../contexts/LearningContext';
 import {
@@ -49,6 +50,34 @@ export default function Assessment() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
 
+  // Alternative materials state for "I'm not ready" & retakes
+  const [extraMaterials, setExtraMaterials] = useState([]);
+  const [loadingAlternatives, setLoadingAlternatives] = useState(false);
+  const [notReadyNotice, setNotReadyNotice] = useState('');
+
+  // Handle "I'm not ready" - fetch alternative materials for the topic
+  const handleNotReady = async (topicName) => {
+    const subj = result?.subject || selectedSubject;
+    const top = topicName || result?.recommended_topic?.name || selectedTopic;
+    if (!subj || !top) return;
+
+    try {
+      setLoadingAlternatives(true);
+      const res = await fetchAlternativeStudyMaterials(subj, top);
+      if (res.success && res.materials.length > 0) {
+        setExtraMaterials(res.materials);
+        setNotReadyNotice(`Take your time! We've suggested alternative study resources for "${top}" below (visual walkthroughs and interactive guides) so you can strengthen your concepts before taking the quiz.`);
+      } else {
+        setNotReadyNotice(`Take your time to review the study materials for "${top}" below. Start whenever you feel prepared.`);
+      }
+    } catch (err) {
+      console.error(err);
+      setNotReadyNotice(`Review the study materials below and test your knowledge whenever you're ready.`);
+    } finally {
+      setLoadingAlternatives(false);
+    }
+  };
+
   // Auto-start if subject was passed through navigation
   useEffect(() => {
     if (state?.subject && !started && !submitted) {
@@ -74,6 +103,8 @@ export default function Assessment() {
       setError('');
       setSubmitted(false);
       setResult(null);
+      setExtraMaterials([]);
+      setNotReadyNotice('');
 
       const res = await generateSubjectAssessment(subj, 30);
       if (!res.success) {
@@ -105,6 +136,8 @@ export default function Assessment() {
       setError('');
       setSubmitted(false);
       setResult(null);
+      setExtraMaterials([]);
+      setNotReadyNotice('');
 
       const res = await generateTopicQuiz(subj, top, 30);
       if (!res.success) {
@@ -459,38 +492,99 @@ export default function Assessment() {
           {result.topic_cleared && (
             <div
               style={{
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                backgroundColor: 'rgba(16, 185, 129, 0.08)',
                 border: '2px solid var(--status-success, #10b981)',
                 borderRadius: 'var(--radius-lg)',
                 padding: 'var(--space-5)',
                 marginBottom: 'var(--space-6)',
                 display: 'flex',
-                alignItems: 'center',
+                flexDirection: 'column',
                 gap: 'var(--space-4)',
               }}
             >
-              <div style={{ color: 'var(--status-success, #10b981)' }}>
-                <CheckCircleIcon size={36} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
+                <div style={{ color: 'var(--status-success, #10b981)' }}>
+                  <CheckCircleIcon size={36} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <h3 style={{ color: 'var(--status-success, #10b981)', margin: 0, fontSize: '1.25rem' }}>
+                    Topic Cleared! Retention Verified!
+                  </h3>
+                  <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+                    You cleared <strong>{result.topic}</strong> with <strong>{result.percentage}%</strong>. Next review assessment on <strong>{result.topic}</strong> is scheduled in <strong>{result.next_review_in_days} day(s)</strong> {result.next_review_date ? `(${result.next_review_date.split(' ')[0]})` : ''}.
+                  </p>
+                </div>
               </div>
-              <div style={{ flex: 1 }}>
-                <h3 style={{ color: 'var(--status-success, #10b981)', margin: 0, fontSize: '1.25rem' }}>
-                  Topic Cleared! Retention Verified!
-                </h3>
-                <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-                  You cleared <strong>{result.topic}</strong> with {result.percentage}%. Scheduled for next spaced review in {result.next_review_in_days} day(s).
-                </p>
-              </div>
+
+              {/* Move on to next topic for present time */}
               {result.next_topic && (
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    startQuizSession(result.subject, result.next_topic.name);
+                <div
+                  style={{
+                    padding: 'var(--space-4)',
+                    backgroundColor: 'var(--bg-surface)',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 'var(--space-3)',
                   }}
                 >
-                  <span>Advance to {result.next_topic.name}</span>
-                  <ArrowRightIcon size={16} />
-                </Button>
+                  <div>
+                    <span className="badge badge-success" style={{ marginBottom: '0.25rem' }}>Next Hierarchical Topic</span>
+                    <h4 style={{ margin: '0.25rem 0', fontSize: '1.05rem', fontWeight: '700' }}>
+                      Advance to {result.next_topic.name} ({result.next_topic.difficulty})
+                    </h4>
+                    <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                      For the present time, move on to the next topic in the learning track.
+                    </p>
+                  </div>
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      startQuizSession(result.subject, result.next_topic.name);
+                    }}
+                  >
+                    <span>Move to Next Topic: {result.next_topic.name}</span>
+                    <ArrowRightIcon size={16} />
+                  </Button>
+                </div>
               )}
+            </div>
+          )}
+
+          {/* Not Cleared / Score < 40% Banner */}
+          {!result.topic_cleared && !isSubjectLevel && (
+            <div
+              style={{
+                backgroundColor: result.percentage < 40 ? 'rgba(239, 68, 68, 0.08)' : 'rgba(245, 158, 11, 0.08)',
+                border: result.percentage < 40 ? '2px solid var(--status-danger, #ef4444)' : '2px solid var(--status-warning, #f59e0b)',
+                borderRadius: 'var(--radius-lg)',
+                padding: 'var(--space-5)',
+                marginBottom: 'var(--space-6)',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 'var(--space-4)',
+              }}
+            >
+              <div style={{ color: result.percentage < 40 ? 'var(--status-danger, #ef4444)' : 'var(--status-warning, #f59e0b)', marginTop: '2px' }}>
+                <AlertCircleIcon size={32} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <h3 style={{ color: result.percentage < 40 ? 'var(--status-danger, #ef4444)' : 'var(--status-warning, #f59e0b)', margin: 0, fontSize: '1.25rem' }}>
+                  {result.percentage < 40 ? '⚠️ Score Below 40% — Additional Study Material Recommended' : 'Topic Not Cleared (Score Below 70%)'}
+                </h3>
+                <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+                  You scored <strong>{result.percentage}%</strong> on <strong>{result.topic}</strong>.
+                  {result.percentage < 40
+                    ? ' Since your score is below 40%, we recommend reviewing the primary and alternative study materials below before retaking the assessment until you achieve a passing score.'
+                    : ' A score of 70% is required to clear this topic and advance. Review the materials below and retake the quiz when you feel ready.'}
+                </p>
+                <div style={{ marginTop: 'var(--space-2)', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                  Spaced review interval set to 1 day for reinforcement. You will remain on this topic until retention is demonstrated.
+                </div>
+              </div>
             </div>
           )}
 
@@ -678,6 +772,84 @@ export default function Assessment() {
                   )}
                 </div>
 
+                {/* Alternative Study Materials (Loaded upon "I'm not ready" or test retry) */}
+                {(extraMaterials.length > 0 || (recommendedTopic.alternative_materials && recommendedTopic.alternative_materials.length > 0)) && (
+                  <div style={{ marginTop: 'var(--space-5)', paddingTop: 'var(--space-4)', borderTop: '1px solid var(--border-subtle)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
+                      <h4 style={{ fontSize: '1rem', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <SparklesIcon size={16} className="text-primary" />
+                        <span>Alternative Study Materials (Visual Guides & Interactive Reference)</span>
+                      </h4>
+                      <span className="badge badge-secondary" style={{ fontSize: '0.75rem' }}>Alternative Perspectives</span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-3)' }}>
+                      {(extraMaterials.length > 0 ? extraMaterials : recommendedTopic.alternative_materials).map((mat, aIdx) => {
+                        const isVideo = mat.type === 'youtube';
+                        return (
+                          <a
+                            key={`alt-${aIdx}`}
+                            href={mat.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: 'var(--space-3)',
+                              padding: 'var(--space-4)',
+                              borderRadius: 'var(--radius-md)',
+                              border: '1px solid var(--border-medium)',
+                              backgroundColor: 'var(--bg-surface-subtle)',
+                              textDecoration: 'none',
+                              color: 'inherit',
+                              transition: 'all 0.15s ease',
+                            }}
+                          >
+                            <div
+                              style={{
+                                color: isVideo ? '#ef4444' : 'var(--primary)',
+                                marginTop: '2px',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {isVideo ? <YouTubeIcon size={24} /> : <GlobeIcon size={24} />}
+                            </div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontWeight: '600', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                <span>{mat.title}</span>
+                                <ExternalLinkIcon size={12} />
+                              </div>
+                              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.2rem 0 0' }}>
+                                {mat.description}
+                              </p>
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Not Ready Feedback Notice */}
+                {notReadyNotice && (
+                  <div
+                    style={{
+                      marginTop: 'var(--space-4)',
+                      padding: 'var(--space-3) var(--space-4)',
+                      backgroundColor: 'var(--primary-subtle, rgba(99, 102, 241, 0.08))',
+                      borderLeft: '4px solid var(--primary)',
+                      borderRadius: 'var(--radius-md)',
+                      fontSize: '0.875rem',
+                      color: 'var(--text-primary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 'var(--space-3)',
+                    }}
+                  >
+                    <SparklesIcon size={18} className="text-primary" />
+                    <span>{notReadyNotice}</span>
+                  </div>
+                )}
+
                 {/* READINESS CONFIRMATION PROMPT */}
                 <div
                   style={{
@@ -692,19 +864,42 @@ export default function Assessment() {
                   <h4 style={{ fontSize: '1.1rem', fontWeight: '700', marginBottom: 'var(--space-2)' }}>
                     Are you ready for the assessment?
                   </h4>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', maxWidth: '500px', margin: '0 auto var(--space-4)' }}>
-                    Once you have reviewed the study material above, test your understanding and begin your spaced repetition cycle on <strong>{recommendedTopic.name}</strong>.
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', maxWidth: '550px', margin: '0 auto var(--space-4)' }}>
+                    Once you have reviewed the study material above, test your understanding on <strong>{recommendedTopic.name}</strong>.
+                    If you need more preparation, explore alternative explanations.
                   </p>
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    onClick={() => {
-                      startQuizSession(result.subject, recommendedTopic.name);
-                    }}
-                  >
-                    <span>I'm Ready - Start Spaced Repetition Quiz</span>
-                    <ArrowRightIcon size={18} />
-                  </Button>
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      onClick={() => {
+                        startQuizSession(result.subject, recommendedTopic.name);
+                      }}
+                    >
+                      <span>
+                        {result.percentage < 40 || !result.topic_cleared
+                          ? "I'm Ready - Retake Topic Quiz"
+                          : "I'm Ready - Start Spaced Repetition Quiz"}
+                      </span>
+                      <ArrowRightIcon size={18} />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      disabled={loadingAlternatives}
+                      onClick={() => handleNotReady(recommendedTopic.name)}
+                      style={{ borderColor: 'var(--border-medium)' }}
+                    >
+                      {loadingAlternatives ? (
+                        <span>Loading Other Material...</span>
+                      ) : (
+                        <>
+                          <RefreshCwIcon size={16} />
+                          <span>I'm not ready - Suggest other material</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
               </CardBody>
             </Card>

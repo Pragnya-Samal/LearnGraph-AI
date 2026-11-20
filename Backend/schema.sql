@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS student (
     student_id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
+    roll_number TEXT,
+    branch TEXT,
+    role TEXT DEFAULT 'student',
     joined_on TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -103,6 +106,21 @@ CREATE TABLE IF NOT EXISTS revision_record (
 );
 
 -- ----------------------------------------------------------------------------
+-- 8. STUDENT_SUBJECT_ENROLLMENT Table
+-- Tracks which subjects a student is enrolled in and overall subject status
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS student_subject_enrollment (
+    enrollment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL,
+    subject_id INTEGER NOT NULL,
+    enrolled_on TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status TEXT DEFAULT 'Active', -- Active, Completed, Dropped
+    FOREIGN KEY (student_id) REFERENCES student(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (subject_id) REFERENCES subject(subject_id) ON DELETE CASCADE,
+    UNIQUE(student_id, subject_id)
+);
+
+-- ----------------------------------------------------------------------------
 -- Indexes for Performance Tuning
 -- ----------------------------------------------------------------------------
 CREATE INDEX IF NOT EXISTS idx_topic_subject ON topic(subject_id);
@@ -113,3 +131,5 @@ CREATE INDEX IF NOT EXISTS idx_progress_student ON learner_topic_progress(studen
 CREATE INDEX IF NOT EXISTS idx_progress_topic ON learner_topic_progress(topic_id);
 CREATE INDEX IF NOT EXISTS idx_revision_student ON revision_record(student_id);
 CREATE INDEX IF NOT EXISTS idx_revision_next ON revision_record(next_review);
+CREATE INDEX IF NOT EXISTS idx_enrollment_student ON student_subject_enrollment(student_id);
+CREATE INDEX IF NOT EXISTS idx_enrollment_subject ON student_subject_enrollment(subject_id);

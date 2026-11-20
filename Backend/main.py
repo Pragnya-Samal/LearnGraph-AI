@@ -255,6 +255,7 @@ def submit_assessment(request: AssessmentSubmission):
 
         # Fetch curated study materials (YouTube & Websites) for the recommended topic
         materials = database.get_study_materials(subject_name, selected_weak_topic_name)
+        alternative_materials = database.get_alternative_study_materials(subject_name, selected_weak_topic_name)
 
         # Get metadata from hierarchy
         h_match = next((h for h in hierarchy if h["name"].lower() == selected_weak_topic_name.lower()), None)
@@ -272,6 +273,7 @@ def submit_assessment(request: AssessmentSubmission):
                 f"Great performance! Advance your mastery with '{selected_weak_topic_name}'."
             ),
             "materials": materials,
+            "alternative_materials": alternative_materials,
             "ready_for_quiz_prompt": True
         }
 
@@ -292,9 +294,52 @@ def submit_assessment(request: AssessmentSubmission):
         except Exception:
             spaced_result = calculate_next_review(overall_percentage, 0)
             next_review_days = spaced_result.get("next_review_in_days", 1)
+            next_review_date = (datetime.utcnow() + timedelta(days=next_review_days)).strftime("%Y-%m-%d %H:%M:%S")
             topic_cleared = (overall_percentage >= 70.0)
             if topic_cleared:
                 next_topic_data = database.get_next_topic_in_hierarchy(subject_name, topic_name)
+
+        if topic_cleared:
+            # Topic Passed (>= 70%):
+            # Scheduled for next assessment on the SAME topic after interval (next_review_days).
+            # And for the present time, move on to the next topic in the hierarchy!
+            if next_topic_data:
+                next_mat = database.get_study_materials(subject_name, next_topic_data["name"])
+                next_alt = database.get_alternative_study_materials(subject_name, next_topic_data["name"])
+                next_topic_data["materials"] = next_mat
+                next_topic_data["alternative_materials"] = next_alt
+        else:
+            # Topic Failed (< 70%, especially < 40%):
+            # Suggest other study materials on the SAME topic in the same way,
+            # until learner gets better marks at assessment.
+            next_topic_data = None
+            current_mat = database.get_study_materials(subject_name, topic_name)
+            current_alt = database.get_alternative_study_materials(subject_name, topic_name)
+            h_match = next((h for h in hierarchy if h["name"].lower() == topic_name.lower()), None)
+
+            is_critical = (overall_percentage < 40.0)
+            fail_reason = (
+                f"Your score on '{topic_name}' was {overall_percentage}% (below 40%). "
+                f"Don't worry! Review the suggested study materials and alternative resources below. "
+                f"Reattempt the assessment when you feel ready until you achieve a passing score."
+                if is_critical else
+                f"You scored {overall_percentage}%. You need at least 70% to clear this topic. "
+                f"Review the study materials below and retake the quiz to improve your score."
+            )
+
+            recommended_topic_data = {
+                "name": topic_name,
+                "subject": subject_name,
+                "difficulty": h_match["difficulty"] if h_match else "Beginner",
+                "display_order": h_match["display_order"] if h_match else 1,
+                "description": h_match["description"] if h_match else f"Study materials for {topic_name}",
+                "reason": fail_reason,
+                "materials": current_mat,
+                "alternative_materials": current_alt,
+                "ready_for_quiz_prompt": True,
+                "failed_test": is_critical,
+                "needs_improvement": True
+            }
 
     return {
         "assessment_id": request.assessment_id,
@@ -356,9 +401,98 @@ def get_topic_study_materials(subject: str, topic: str, type: Optional[str] = No
     }
 
 
+@app.get("/study-materials/{subject}/{topic}/alternative")
+def get_topic_alternative_materials(subject: str, topic: str):
+    """Retrieve alternative study materials on the topic for learners who aren't ready or failed."""
+    materials = database.get_alternative_study_materials(subject, topic)
+    return {
+        "subject": subject,
+        "topic": topic,
+        "count": len(materials),
+        "materials": materials
+    }
+
+
 @app.get("/student/{student_id}/progress")
 def get_student_progress(student_id: int = 1):
     return database.get_student_progress_summary(student_id)
+
+
+# ==============================================================================
+# AUTHENTICATION & STUDENT REGISTRATION ENDPOINTS
+# ==============================================================================
+from pydantic import BaseModel
+
+class StudentRegisterRequest(BaseModel):
+    name: str
+    email: str
+    roll_number: str
+    branch: str
+    subject: Optional[str] = "OOPS"
+    password: Optional[str] = "password123"
+
+
+@app.post("/auth/register")
+def register_student_endpoint(req: StudentRegisterRequest):
+    """
+    Registers a new student account, binds them to their chosen course, and
+    records the exact signup date/time for real-time visibility in Admin Dashboard.
+    """
+    try:
+        res = database.register_new_student(
+            name=req.name,
+            email=req.email,
+            roll_number=req.roll_number,
+            branch=req.branch,
+            subject_name=req.subject or "OOPS"
+        )
+        return {"success": True, "student": res}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as ex:
+        raise HTTPException(status_code=500, detail=str(ex))
+
+
+# ==============================================================================
+# ADMIN DASHBOARD & STUDENT PROGRESS ENDPOINTS
+# ==============================================================================
+class StudentEnrollmentRequest(BaseModel):
+    student_id: int
+    subject: str
+    status: Optional[str] = "Active"
+
+
+@app.get("/admin/summary")
+def get_admin_dashboard_summary_endpoint():
+    """Returns analytics, enrollment metrics, and subject performance for Admin."""
+    return database.get_admin_dashboard_summary()
+
+
+@app.get("/admin/students")
+def get_admin_students_list_endpoint(
+    search: Optional[str] = None,
+    subject: Optional[str] = None
+):
+    """Returns all enrolled students, their subject choices, and learning progress."""
+    return database.get_all_students_admin(search=search, subject_filter=subject)
+
+
+@app.get("/admin/students/{student_id}")
+def get_admin_student_detail_endpoint(student_id: int):
+    """Returns full subject-by-topic progress and spaced repetition schedule for a student."""
+    detail = database.get_student_detail_admin(student_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail=f"Student ID {student_id} not found.")
+    return detail
+
+
+@app.post("/admin/students/enroll")
+def enroll_student_admin_endpoint(req: StudentEnrollmentRequest):
+    """Enroll a student in a subject or update enrollment status."""
+    try:
+        return database.enroll_student_in_subject(req.student_id, req.subject, req.status or "Active")
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
 
 
 # ==============================================================================
