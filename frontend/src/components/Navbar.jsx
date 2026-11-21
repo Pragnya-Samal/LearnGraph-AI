@@ -19,7 +19,7 @@ import {
 } from './Icons';
 
 export default function Navbar() {
-  const { user, logout } = useAuth();
+  const { user, isAdmin, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -69,11 +69,13 @@ export default function Navbar() {
               <CompassIcon size={16} />
               <span>Knowledge Map</span>
             </Link>
-            <Link to="/admin" className={`nav-link ${isActive('/admin') ? 'active' : ''}`} style={{ color: isActive('/admin') ? 'var(--primary)' : 'inherit' }}>
-              <ShieldIcon size={16} />
-              <span>Admin</span>
-              <span className="badge badge-secondary" style={{ fontSize: '0.65rem', padding: '1px 5px', marginLeft: '2px' }}>Portal</span>
-            </Link>
+            {isAdmin && (
+              <Link to="/admin" className={`nav-link ${isActive('/admin') ? 'active' : ''}`} style={{ color: isActive('/admin') ? 'var(--primary)' : 'inherit' }}>
+                <ShieldIcon size={16} />
+                <span>Admin</span>
+                <span className="badge badge-secondary" style={{ fontSize: '0.65rem', padding: '1px 5px', marginLeft: '2px' }}>Portal</span>
+              </Link>
+            )}
           </nav>
         )}
 
@@ -127,14 +129,16 @@ export default function Navbar() {
                       <UserIcon size={16} />
                       <span>Profile</span>
                     </Link>
-                    <Link
-                      to="/admin"
-                      className="dropdown-item"
-                      onClick={() => setProfileDropdownOpen(false)}
-                    >
-                      <ShieldIcon size={16} />
-                      <span>Admin Portal</span>
-                    </Link>
+                    {isAdmin && (
+                      <Link
+                        to="/admin"
+                        className="dropdown-item"
+                        onClick={() => setProfileDropdownOpen(false)}
+                      >
+                        <ShieldIcon size={16} />
+                        <span>Admin Portal</span>
+                      </Link>
+                    )}
                     <hr className="dropdown-divider" />
                     <button onClick={handleLogout} className="dropdown-item logout">
                       <LogOutIcon size={16} />
@@ -209,14 +213,16 @@ export default function Navbar() {
             <CompassIcon size={18} />
             <span>Knowledge Map</span>
           </Link>
-          <Link
-            to="/admin"
-            className={`mobile-nav-link ${isActive('/admin') ? 'active' : ''}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <ShieldIcon size={18} />
-            <span>Admin Portal</span>
-          </Link>
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className={`mobile-nav-link ${isActive('/admin') ? 'active' : ''}`}
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <ShieldIcon size={18} />
+              <span>Admin Portal</span>
+            </Link>
+          )}
           <hr className="dropdown-divider" />
           <Link
             to="/profile"

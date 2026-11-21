@@ -1,21 +1,39 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import Input from '../components/Input';
 import Button from '../components/Button';
-import { BrainIcon, ArrowRightIcon, AlertCircleIcon } from '../components/Icons';
+import { BrainIcon, ArrowRightIcon, AlertCircleIcon, ShieldIcon, UserIcon } from '../components/Icons';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ email: '', password: '' });
+  const [searchParams] = useSearchParams();
+
+  const initialRole = searchParams.get('role') === 'admin' ? 'admin' : 'student';
+  const [role, setRole] = useState(initialRole);
+
+  const [form, setForm] = useState({
+    name: '',
+    username: '',
+    email: '',
+    password: '',
+  });
   const [error, setError] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
 
   function validate() {
-    if (!form.email.trim()) return 'Email is required.';
-    if (!/\S+@\S+\.\S+/.test(form.email)) return 'Enter a valid email address.';
-    if (!form.password) return 'Password is required.';
+    if (role === 'admin') {
+      if (!form.name.trim()) return 'Admin Full Name is required.';
+      if (!form.username.trim()) return 'Admin Username is required.';
+      if (!form.password) return 'Admin Password is required.';
+    } else {
+      // Student
+      if (!form.name.trim()) return 'Student Name is required.';
+      if (!form.email.trim()) return 'Email address is required.';
+      if (!/\S+@\S+\.\S+/.test(form.email)) return 'Enter a valid email address.';
+      if (!form.password) return 'Password is required.';
+    }
     return null;
   }
 
@@ -26,16 +44,35 @@ export default function Login() {
       setError(validationError);
       return;
     }
-    const result = login(form.email, form.password);
+
+    const result = login({
+      role,
+      name: form.name,
+      username: form.username,
+      email: form.email,
+      password: form.password,
+    });
+
     if (!result.success) {
       setError(result.message);
       return;
     }
-    navigate('/dashboard');
+
+    // Role-based destination
+    if (result.role === 'admin') {
+      navigate('/admin');
+    } else {
+      navigate('/dashboard');
+    }
   }
 
   function handleChange(e) {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    setError('');
+  }
+
+  function handleRoleSwitch(newRole) {
+    setRole(newRole);
     setError('');
   }
 
@@ -61,31 +98,165 @@ export default function Login() {
 
       <div className="auth-right">
         <div className="auth-form-wrapper">
-          <h1>Welcome Back</h1>
-          <p className="auth-subtitle">Sign in to resume your learning pathway.</p>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
+            <h1 style={{ margin: 0 }}>Welcome Back</h1>
+            {role === 'admin' ? (
+              <span className="badge badge-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                <ShieldIcon size={12} />
+                <span>Admin Portal</span>
+              </span>
+            ) : (
+              <span className="badge badge-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                <UserIcon size={12} />
+                <span>Student Portal</span>
+              </span>
+            )}
+          </div>
+          <p className="auth-subtitle">
+            {role === 'admin'
+              ? 'Authorized access for System Administrator Pragnya Samal.'
+              : 'Sign in with your student credentials to resume your learning pathway.'}
+          </p>
+
+          {/* Role Selector Tabs (Admin vs Student) */}
+          <div
+            style={{
+              display: 'flex',
+              backgroundColor: 'var(--bg-surface-subtle)',
+              padding: '4px',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-medium)',
+              marginBottom: 'var(--space-5)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => handleRoleSwitch('student')}
+              style={{
+                flex: 1,
+                padding: '0.55rem 1rem',
+                borderRadius: 'var(--radius-sm)',
+                border: 'none',
+                fontWeight: '600',
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                backgroundColor: role === 'student' ? 'var(--primary)' : 'transparent',
+                color: role === 'student' ? '#fff' : 'var(--text-secondary)',
+                transition: 'all 0.2s ease',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.4rem',
+              }}
+            >
+              <UserIcon size={16} />
+              <span>Student</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleRoleSwitch('admin')}
+              style={{
+                flex: 1,
+                padding: '0.55rem 1rem',
+                borderRadius: 'var(--radius-sm)',
+                border: 'none',
+                fontWeight: '600',
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                backgroundColor: role === 'admin' ? 'var(--primary)' : 'transparent',
+                color: role === 'admin' ? '#fff' : 'var(--text-secondary)',
+                transition: 'all 0.2s ease',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.4rem',
+              }}
+            >
+              <ShieldIcon size={16} />
+              <span>Admin</span>
+            </button>
+          </div>
 
           <form onSubmit={handleSubmit} noValidate>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              label="Email Address"
-              value={form.email}
-              onChange={handleChange}
-              placeholder="name@example.com"
-              autoComplete="email"
-            />
+            {/* If Admin: Name, Username, Password */}
+            {role === 'admin' ? (
+              <>
+                <Input
+                  id="admin-name"
+                  name="name"
+                  type="text"
+                  label="Administrator Name"
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="Pragnya Samal"
+                  autoComplete="name"
+                  required
+                />
 
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              label="Password"
-              value={form.password}
-              onChange={handleChange}
-              placeholder="Enter your password"
-              autoComplete="current-password"
-            />
+                <Input
+                  id="admin-username"
+                  name="username"
+                  type="text"
+                  label="Admin Username / ID"
+                  value={form.username}
+                  onChange={handleChange}
+                  placeholder="pragnya.samal"
+                  autoComplete="username"
+                  required
+                />
+
+                <Input
+                  id="admin-password"
+                  name="password"
+                  type="password"
+                  label="Admin Password"
+                  value={form.password}
+                  onChange={handleChange}
+                  placeholder="Enter confidential password"
+                  autoComplete="current-password"
+                  required
+                />
+              </>
+            ) : (
+              /* If Student: Name, Email, Password */
+              <>
+                <Input
+                  id="student-name"
+                  name="name"
+                  type="text"
+                  label="Student Full Name"
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="e.g. Student Learner"
+                  autoComplete="name"
+                  required
+                />
+
+                <Input
+                  id="student-email"
+                  name="email"
+                  type="email"
+                  label="Student Email Address"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="student@personalizedlearning.edu"
+                  autoComplete="email"
+                  required
+                />
+
+                <Input
+                  id="student-password"
+                  name="password"
+                  type="password"
+                  label="Password"
+                  value={form.password}
+                  onChange={handleChange}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  required
+                />
+              </>
+            )}
 
             <div className="form-options">
               <label className="checkbox-label">
@@ -102,51 +273,30 @@ export default function Login() {
             </div>
 
             {error && (
-              <div className="alert alert-error">
+              <div className="alert alert-error" style={{ marginBottom: 'var(--space-4)' }}>
                 <AlertCircleIcon size={18} />
                 <span>{error}</span>
               </div>
             )}
 
             <Button variant="primary" className="btn-full" type="submit">
-              <span>Sign In</span>
+              <span>{role === 'admin' ? 'Sign In as Administrator 🛡️' : 'Sign In as Student 🎓'}</span>
               <ArrowRightIcon size={16} />
             </Button>
-
-            {/* Quick Demo Login Buttons */}
-            <div style={{ marginTop: 'var(--space-4)', paddingTop: 'var(--space-4)', borderTop: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 'var(--space-2)' }}>
-                Quick Demo Access:
-              </div>
-              <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    login('admin@personalizedlearning.edu', 'password123');
-                    navigate('/admin');
-                  }}
-                  className="btn btn-outline btn-sm"
-                  style={{ flex: 1, fontSize: '0.8rem' }}
-                >
-                  Admin Portal 🛡️
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    login('student@personalizedlearning.edu', 'password123');
-                    navigate('/assessment');
-                  }}
-                  className="btn btn-outline btn-sm"
-                  style={{ flex: 1, fontSize: '0.8rem' }}
-                >
-                  Student Quiz 🎯
-                </button>
-              </div>
-            </div>
           </form>
 
           <p className="auth-switch">
-            Don&apos;t have an account? <Link to="/register">Create one</Link>
+            {role === 'admin' ? (
+              <>
+                Configure Admin Credentials?{' '}
+                <Link to="/register?role=admin">Set Up Admin Access</Link>
+              </>
+            ) : (
+              <>
+                Don&apos;t have a student account?{' '}
+                <Link to="/register?role=student">Create one</Link>
+              </>
+            )}
           </p>
         </div>
       </div>

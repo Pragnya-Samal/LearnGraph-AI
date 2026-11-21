@@ -66,27 +66,29 @@ Open your web browser (Chrome, Edge, etc.) and go to:
 
 ---
 
-## 🔑 Login Credentials
+## 🔑 Login & Sign Up Options
 
-### 🛡️ Admin Account (Pragnya Samal)
-- **Email:** `admin@personalizedlearning.edu`
-- **Password:** `password123`
-- **Access:** Admin Dashboard (`/admin`), Student Roster, Subject Enrollment Analytics, System Administrator Profile (`/profile`).
+The system features **Role-Based Authentication** with dedicated tabs for **Student** and **Admin**:
 
-### 🎓 Demo Student Account
-- **Email:** `student@personalizedlearning.edu`
-- **Password:** `password123`
+### 🛡️ 1. Administrator Portal (Exclusive to Pragnya Samal)
+- **Role Tab:** Select **Admin** on the Login or Sign Up page
+- **Login Fields:**
+  - **Administrator Name:** `Pragnya Samal`
+  - **Admin Username / ID:** `pragnya.samal`
+  - **Admin Password:** `Pragnya@Admin2026`
+- **Security:** Only Pragnya Samal with these exact credentials can log into the Admin Portal (`/admin`). Any unauthorized attempt will be rejected.
+- **Admin Setup / Reset:** You can configure or update your confidential password at `/register?role=admin`.
 
-### 🆕 Create a New Student Account
-- Go to **[http://localhost:5173/register](http://localhost:5173/register)**.
-- Fill in:
-  - **Full Name**
-  - **Email**
-  - **Roll Number** (e.g. `CS202495`)
-  - **Branch** (e.g. `Computer Science`)
-  - **Primary Course** (e.g. `OOPS`, `Data Structures`, `Database Systems`)
-  - **Password**
-- Once created, open the **Admin Dashboard** (`/admin`) to immediately see the new student's signup date, time, roll number, and enrolled course!
+---
+
+### 🎓 2. Student Portal
+- **Role Tab:** Select **Student** on the Login or Sign Up page
+- **Login Fields:**
+  - **Student Full Name:** (e.g. `Student Learner`)
+  - **Student Email Address:** (e.g. `student@personalizedlearning.edu`)
+  - **Password:** `password123`
+- **Student Sign Up:** New learners register at `/register?role=student` with their **Name**, **Email**, **Roll Number**, **Branch**, and **Primary Course Track** (`OOPS`, `Data Structures`, `Database Systems`).
+- Students are strictly restricted from accessing `/admin`.
 
 ---
 
