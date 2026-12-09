@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { registerStudentApi } from '../services/api';
@@ -31,6 +31,14 @@ export default function Register() {
   const initialRole = searchParams.get('role') === 'admin' ? 'admin' : 'student';
   const [role, setRole] = useState(initialRole);
 
+  useEffect(() => {
+    const paramRole = searchParams.get('role');
+    if (paramRole === 'admin' || paramRole === 'student') {
+      setRole(paramRole);
+      setErrors({});
+    }
+  }, [searchParams]);
+
   const [studentForm, setStudentForm] = useState(INITIAL_STUDENT);
   const [adminForm, setAdminForm] = useState(INITIAL_ADMIN);
   const [errors, setErrors] = useState({});
@@ -40,7 +48,7 @@ export default function Register() {
     const e = {};
     if (role === 'admin') {
       if (!adminForm.name.trim()) e.name = 'Admin Full Name is required.';
-      else if (!adminForm.name.trim().toLowerCase().includes('pragnya')) {
+      else if (adminForm.name.trim().toLowerCase() !== 'pragnya samal') {
         e.name = 'Access Denied: Only Pragnya Samal is authorized as System Administrator.';
       }
       if (!adminForm.username.trim()) e.username = 'Admin Username is required.';
@@ -112,10 +120,11 @@ export default function Register() {
       const result = register({
         role: 'student',
         id: backendRes.data?.student_id || Date.now(),
+        joined_on: backendRes.data?.joined_on,
         name: studentForm.name.trim(),
         email: studentForm.email.trim(),
         password: studentForm.password,
-        rollNumber: studentForm.rollNumber.trim(),
+        rollNumber: backendRes.data?.roll_number || studentForm.rollNumber.trim(),
         branch: studentForm.branch.trim(),
         subject: studentForm.subject,
       });

@@ -53,6 +53,7 @@ export default function AdminDashboard() {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [syncSource, setSyncSource] = useState('backend');
   const [error, setError] = useState('');
 
   // Filtering & Search
@@ -90,6 +91,7 @@ export default function AdminDashboard() {
 
       if (summaryRes.success) {
         setSummary(summaryRes.data);
+        if (summaryRes.source) setSyncSource(summaryRes.source);
       } else {
         setError(summaryRes.error || 'Failed to load admin summary.');
       }
@@ -110,7 +112,18 @@ export default function AdminDashboard() {
     loadDashboardData();
   }, [subjectFilter]);
 
-  // Handle Search Input Submission or Debounce
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchAdminStudents(searchQuery, subjectFilter).then((res) => {
+        if (res.success) {
+          setStudents(res.students || []);
+        }
+      });
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [searchQuery, subjectFilter]);
+
+  // Handle Search Input Submission
   const handleSearchSubmit = async (e) => {
     e?.preventDefault();
     setRefreshing(true);
@@ -138,7 +151,7 @@ export default function AdminDashboard() {
   const handleEnrollSubmit = async (e) => {
     e.preventDefault();
     if (!enrollForm.studentId || !enrollForm.subject) {
-      setEnrollError('Please provide a valid Student ID and Subject.');
+      setEnrollError('Please select or enter a valid Student ID and Subject.');
       return;
     }
 
@@ -152,13 +165,13 @@ export default function AdminDashboard() {
         throw new Error(res.error || 'Enrollment failed.');
       }
 
-      setEnrollSuccess(`Student ${enrollForm.studentId} successfully enrolled in ${enrollForm.subject}!`);
+      setEnrollSuccess(`Student #${enrollForm.studentId} successfully enrolled in ${enrollForm.subject}!`);
       setTimeout(() => {
         setShowEnrollModal(false);
         setEnrollSuccess('');
         setEnrollForm({ studentId: '', name: '', email: '', subject: 'OOPS' });
         loadDashboardData();
-      }, 1200);
+      }, 900);
     } catch (err) {
       setEnrollError(err.message || 'Unable to enroll student.');
     } finally {
@@ -172,6 +185,7 @@ export default function AdminDashboard() {
     if (statusFilter === 'critical') return s.critical_fail_count > 0;
     if (statusFilter === 'ontrack') return s.overall_status === 'On Track';
     if (statusFilter === 'mastered') return s.overall_status === 'Mastered';
+    if (statusFilter === 'enrolled') return s.overall_status === 'Just Enrolled';
     return true;
   });
 
@@ -187,7 +201,9 @@ export default function AdminDashboard() {
                 <ShieldIcon size={14} />
                 <span>Admin Administration</span>
               </span>
-              <span className="badge badge-secondary">Real-Time Sync</span>
+              <span className="badge badge-secondary">
+                {syncSource === 'local' ? 'Cloud Browser Sync' : 'Live Database Sync'}
+              </span>
             </div>
             <h1 style={{ fontSize: '2.25rem', fontWeight: '800', margin: '0.25rem 0' }}>
               Student Enrollments & Progress Portal
@@ -476,6 +492,7 @@ export default function AdminDashboard() {
                   <option value="ontrack">On Track</option>
                   <option value="critical">Needs Review (&lt;40%)</option>
                   <option value="mastered">Mastered</option>
+                  <option value="enrolled">Just Enrolled</option>
                 </select>
 
                 {(subjectFilter !== 'all' || statusFilter !== 'all' || searchQuery) && (
@@ -1038,11 +1055,34 @@ export default function AdminDashboard() {
 
               <div style={{ marginBottom: 'var(--space-4)' }}>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', marginBottom: 'var(--space-1)' }}>
-                  Student ID *
+                  Select Student *
                 </label>
+                {students.length > 0 && (
+                  <select
+                    value={enrollForm.studentId}
+                    onChange={(e) => setEnrollForm({ ...enrollForm, studentId: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '0.5rem 0.75rem',
+                      fontSize: '0.9rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--border-medium)',
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      marginBottom: 'var(--space-2)',
+                    }}
+                  >
+                    <option value="">-- Choose existing student --</option>
+                    {students.map((s) => (
+                      <option key={s.student_id} value={s.student_id}>
+                        {s.name} ({s.roll_number || `#${s.student_id}`})
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   type="number"
-                  placeholder="e.g. 1, 2, 3..."
+                  placeholder="Or enter Student ID directly (e.g. 1, 2, 3...)"
                   required
                   value={enrollForm.studentId}
                   onChange={(e) => setEnrollForm({ ...enrollForm, studentId: e.target.value })}

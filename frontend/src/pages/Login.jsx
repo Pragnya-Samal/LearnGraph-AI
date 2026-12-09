@@ -1,17 +1,26 @@
-import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import { BrainIcon, ArrowRightIcon, AlertCircleIcon, ShieldIcon, UserIcon } from '../components/Icons';
 
 export default function Login() {
-  const { login } = useAuth();
+  const { user, isAdmin, login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
 
   const initialRole = searchParams.get('role') === 'admin' ? 'admin' : 'student';
   const [role, setRole] = useState(initialRole);
+
+  useEffect(() => {
+    const paramRole = searchParams.get('role');
+    if (paramRole === 'admin' || paramRole === 'student') {
+      setRole(paramRole);
+      setError('');
+    }
+  }, [searchParams]);
 
   const [form, setForm] = useState({
     name: '',
@@ -21,6 +30,11 @@ export default function Login() {
   });
   const [error, setError] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
+
+  // Redirect if already authenticated
+  if (user) {
+    return <Navigate to={isAdmin ? '/admin' : '/dashboard'} replace />;
+  }
 
   function validate() {
     if (role === 'admin') {
@@ -58,11 +72,11 @@ export default function Login() {
       return;
     }
 
-    // Role-based destination
+    const intendedPath = location.state?.from?.pathname;
     if (result.role === 'admin') {
-      navigate('/admin');
+      navigate(intendedPath && intendedPath.startsWith('/admin') ? intendedPath : '/admin', { replace: true });
     } else {
-      navigate('/dashboard');
+      navigate(intendedPath && intendedPath !== '/admin' ? intendedPath : '/dashboard', { replace: true });
     }
   }
 

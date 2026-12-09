@@ -135,18 +135,11 @@ export function AuthProvider({ children }) {
 
     if (role === 'admin') {
       const adminCreds = getStoredAdmin();
-      const validName =
-        name.toLowerCase() === adminCreds.name.toLowerCase() ||
-        name.toLowerCase().includes('pragnya');
+      const validName = name.toLowerCase() === adminCreds.name.toLowerCase();
       const validUsername =
         username.toLowerCase() === (adminCreds.username || 'pragnya.samal').toLowerCase() ||
-        username.toLowerCase() === (adminCreds.email || '').toLowerCase() ||
-        username.toLowerCase() === 'pragnya' ||
-        username.toLowerCase() === 'admin@personalizedlearning.edu';
-      const validPassword =
-        password === adminCreds.password ||
-        password === 'Pragnya@Admin2026' ||
-        password === 'password123';
+        username.toLowerCase() === (adminCreds.email || 'admin@personalizedlearning.edu').toLowerCase();
+      const validPassword = password === adminCreds.password;
 
       if (!validName || !validUsername || !validPassword) {
         return {
@@ -181,6 +174,14 @@ export function AuthProvider({ children }) {
       return { success: false, message: 'Invalid student email address or password.' };
     }
 
+    if (name) {
+      const storedName = (found.name || '').trim().toLowerCase();
+      const inputName = name.trim().toLowerCase();
+      if (!storedName.includes(inputName) && !inputName.includes(storedName)) {
+        return { success: false, message: 'Entered name does not match this student account.' };
+      }
+    }
+
     const { password: _, ...safeUser } = found;
     const sanitized = sanitizeUser(safeUser);
     setUser(sanitized);
@@ -199,18 +200,20 @@ export function AuthProvider({ children }) {
 
     if (role === 'admin') {
       const name = (data.name || '').trim();
-      if (!name.toLowerCase().includes('pragnya')) {
+      if (name.toLowerCase() !== 'pragnya samal') {
         return {
           success: false,
           message: 'Administrative registration is restricted. Only System Administrator Pragnya Samal can configure the Admin Portal.',
         };
       }
 
+      const currentAdmin = getStoredAdmin();
       const updatedAdmin = {
+        ...currentAdmin,
         name: 'Pragnya Samal',
-        username: (data.username || 'pragnya.samal').trim(),
-        email: (data.email || 'admin@personalizedlearning.edu').trim(),
-        password: data.password || 'Pragnya@Admin2026',
+        username: (data.username || currentAdmin.username || 'pragnya.samal').trim(),
+        email: (data.email || currentAdmin.email || 'admin@personalizedlearning.edu').trim(),
+        password: data.password || currentAdmin.password,
         role: 'admin',
         branch: 'Computer Science',
       };
@@ -230,8 +233,13 @@ export function AuthProvider({ children }) {
       return { success: false, message: 'A student with this email is already registered.' };
     }
 
-    const newUser = { id: data.id || Date.now(), role: 'student', ...data };
-    saveStoredUsers([...users.filter((u) => u.email !== data.email), newUser]);
+    const newUser = {
+      id: data.id || Date.now(),
+      role: 'student',
+      joined_on: data.joined_on || new Date().toISOString().slice(0, 19).replace('T', ' '),
+      ...data,
+    };
+    saveStoredUsers([...users.filter((u) => u.email?.toLowerCase() !== data.email?.toLowerCase()), newUser]);
 
     const { password: _, ...safeUser } = newUser;
     const sanitized = sanitizeUser(safeUser);

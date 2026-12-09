@@ -1,7 +1,30 @@
 // Centralized API Client Service for Backend Interaction
+import {
+  getLocalAdminSummary,
+  getLocalAdminStudents,
+  getLocalStudentDetail,
+  enrollLocalStudent,
+  registerLocalStudent,
+} from './localStore';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+const ENV_API_URL = (import.meta.env.VITE_API_URL || '').trim();
+const IS_LOCALHOST =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+// Only attempt backend calls if VITE_API_URL is configured OR running locally
+const HAS_BACKEND = Boolean(ENV_API_URL) || IS_LOCALHOST;
+const API_BASE_URL = ENV_API_URL || 'http://127.0.0.1:8000';
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 
 /**
@@ -267,25 +290,27 @@ export async function fetchAlternativeStudyMaterials(subject, topic) {
  * Fetch Admin Dashboard summary statistics & subject distributions
  */
 export async function fetchAdminSummary() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/admin/summary`);
-    if (!response.ok) {
-      throw new Error(`Failed to load admin summary (${response.status})`);
+  if (HAS_BACKEND) {
+    try {
+      const response = await fetchWithTimeout(`${API_BASE_URL}/admin/summary`);
+      if (response.ok) {
+        const data = await response.json();
+        return {
+          success: true,
+          source: 'backend',
+          data,
+        };
+      }
+    } catch {
+      // Fall back to cloud/local store when backend is unreachable
     }
-
-    const data = await response.json();
-    return {
-      success: true,
-      data,
-    };
-  } catch (error) {
-    console.error('fetchAdminSummary Error:', error);
-    return {
-      success: false,
-      data: null,
-      error: error.message || 'Unable to load admin summary.',
-    };
   }
+
+  return {
+    success: true,
+    source: 'local',
+    data: getLocalAdminSummary(),
+  };
 }
 
 
@@ -293,30 +318,32 @@ export async function fetchAdminSummary() {
  * Fetch enrolled students list for Admin Dashboard with optional search & subject filter
  */
 export async function fetchAdminStudents(search = '', subject = '') {
-  try {
-    const params = new URLSearchParams();
-    if (search && search.trim()) params.append('search', search.trim());
-    if (subject && subject.trim() && subject !== 'all') params.append('subject', subject.trim());
+  if (HAS_BACKEND) {
+    try {
+      const params = new URLSearchParams();
+      if (search && search.trim()) params.append('search', search.trim());
+      if (subject && subject.trim() && subject !== 'all') params.append('subject', subject.trim());
 
-    const url = `${API_BASE_URL}/admin/students?${params.toString()}`;
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`Failed to load admin students list (${response.status})`);
+      const url = `${API_BASE_URL}/admin/students?${params.toString()}`;
+      const response = await fetchWithTimeout(url);
+      if (response.ok) {
+        const data = await response.json();
+        return {
+          success: true,
+          source: 'backend',
+          students: data || [],
+        };
+      }
+    } catch {
+      // Fall back to local store
     }
-
-    const data = await response.json();
-    return {
-      success: true,
-      students: data || [],
-    };
-  } catch (error) {
-    console.error('fetchAdminStudents Error:', error);
-    return {
-      success: false,
-      students: [],
-      error: error.message || 'Unable to load students list.',
-    };
   }
+
+  return {
+    success: true,
+    source: 'local',
+    students: getLocalAdminStudents(search, subject),
+  };
 }
 
 
@@ -324,25 +351,35 @@ export async function fetchAdminStudents(search = '', subject = '') {
  * Fetch full student detail and drilldown for Admin view
  */
 export async function fetchAdminStudentDetail(studentId) {
-  try {
-    const response = await fetch(`${API_BASE_URL}/admin/students/${studentId}`);
-    if (!response.ok) {
-      throw new Error(`Failed to load student detail (${response.status})`);
+  if (HAS_BACKEND) {
+    try {
+      const response = await fetchWithTimeout(`${API_BASE_URL}/admin/students/${studentId}`);
+      if (response.ok) {
+        const data = await response.json();
+        return {
+          success: true,
+          source: 'backend',
+          detail: data,
+        };
+      }
+    } catch {
+      // Fall back to local store
     }
+  }
 
-    const data = await response.json();
-    return {
-      success: true,
-      detail: data,
-    };
-  } catch (error) {
-    console.error('fetchAdminStudentDetail Error:', error);
+  const localDetail = getLocalStudentDetail(studentId);
+  if (!localDetail) {
     return {
       success: false,
       detail: null,
-      error: error.message || 'Unable to load student detail.',
+      error: `Student ID ${studentId} not found.`,
     };
   }
+  return {
+    success: true,
+    source: 'local',
+    detail: localDetail,
+  };
 }
 
 
@@ -350,76 +387,86 @@ export async function fetchAdminStudentDetail(studentId) {
  * Enroll a student in a subject (Admin action)
  */
 export async function enrollStudent(studentId, subject, status = 'Active') {
-  try {
-    const response = await fetch(`${API_BASE_URL}/admin/students/enroll`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        student_id: Number(studentId),
-        subject,
-        status,
-      }),
-    });
+  if (HAS_BACKEND) {
+    try {
+      const response = await fetchWithTimeout(`${API_BASE_URL}/admin/students/enroll`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          student_id: Number(studentId),
+          subject,
+          status,
+        }),
+      });
 
-    if (!response.ok) {
+      if (response.ok) {
+        const data = await response.json();
+        return {
+          success: true,
+          source: 'backend',
+          data,
+        };
+      }
+
       const errData = await response.json().catch(() => ({}));
-      throw new Error(errData.detail || `Failed to enroll student (${response.status})`);
+      return {
+        success: false,
+        error: errData.detail || `Failed to enroll student (${response.status})`,
+      };
+    } catch {
+      // Fall back to local store on network error
     }
-
-    const data = await response.json();
-    return {
-      success: true,
-      data,
-    };
-  } catch (error) {
-    console.error('enrollStudent Error:', error);
-    return {
-      success: false,
-      error: error.message || 'Unable to enroll student.',
-    };
   }
+
+  return enrollLocalStudent(studentId, subject, status);
 }
 
 
 /**
- * Register a new student in the backend database with course enrollment and timestamp
+ * Register a new student in the backend database (or local store in static cloud deployments)
  */
 export async function registerStudentApi({ name, email, rollNumber, branch, subject, password }) {
-  try {
-    const response = await fetch(`${API_BASE_URL}/auth/register`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        name,
-        email,
-        roll_number: rollNumber,
-        branch,
-        subject: subject || 'OOPS',
-        password: password || 'password123',
-      }),
-    });
+  if (HAS_BACKEND) {
+    try {
+      const response = await fetchWithTimeout(`${API_BASE_URL}/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          roll_number: rollNumber,
+          branch,
+          subject: subject || 'OOPS',
+          password: password || 'password123',
+        }),
+      });
 
-    if (!response.ok) {
+      if (response.ok) {
+        const data = await response.json();
+        // Also mirror to local store so local & admin state stay in sync
+        registerLocalStudent({ name, email, rollNumber, branch, subject });
+        return {
+          success: true,
+          source: 'backend',
+          data: data.student,
+        };
+      }
+
       const errData = await response.json().catch(() => ({}));
-      throw new Error(errData.detail || `Registration failed (${response.status})`);
+      return {
+        success: false,
+        error: errData.detail || `Registration failed (${response.status})`,
+      };
+    } catch {
+      // Backend unreachable (e.g. static Netlify deployment): fall back to local store cleanly
     }
-
-    const data = await response.json();
-    return {
-      success: true,
-      data: data.student,
-    };
-  } catch (error) {
-    console.error('registerStudentApi Error:', error);
-    return {
-      success: false,
-      error: error.message || 'Unable to register student account.',
-    };
   }
+
+  return registerLocalStudent({ name, email, rollNumber, branch, subject });
 }
 
 

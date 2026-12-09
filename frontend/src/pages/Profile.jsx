@@ -1,6 +1,8 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useLearning } from '../contexts/LearningContext';
+import { fetchAdminSummary } from '../services/api';
 import Card, { CardHeader, CardTitle, CardBody } from '../components/Card';
 import Button from '../components/Button';
 import { UserIcon, BookOpenIcon, FileTextIcon, TargetIcon, BarChartIcon, ShieldIcon, UsersIcon } from '../components/Icons';
@@ -8,12 +10,23 @@ import { UserIcon, BookOpenIcon, FileTextIcon, TargetIcon, BarChartIcon, ShieldI
 export default function Profile() {
   const { user, isAdmin } = useAuth();
   const { totalAssessments, avgScore } = useLearning();
+  const [cohortCount, setCohortCount] = useState(null);
 
   const isUserAdmin =
     isAdmin ||
     user?.role === 'admin' ||
     user?.email === 'admin@personalizedlearning.edu' ||
     user?.name?.toLowerCase().includes('pragnya');
+
+  useEffect(() => {
+    if (isUserAdmin) {
+      fetchAdminSummary().then((res) => {
+        if (res.success && res.data) {
+          setCohortCount(res.data.total_students);
+        }
+      });
+    }
+  }, [isUserAdmin]);
 
   const studentStats = [
     { label: 'Topics Completed', value: String(totalAssessments) },
@@ -23,7 +36,7 @@ export default function Profile() {
   ];
 
   const adminStats = [
-    { label: 'Supervised Cohort', value: '12 Active' },
+    { label: 'Supervised Cohort', value: cohortCount !== null ? `${cohortCount} Active` : 'Active' },
     { label: 'Managed Courses', value: '3 Disciplines' },
     { label: 'Authorization', value: 'Full Access' },
     { label: 'System Status', value: 'Verified 🛡️' },

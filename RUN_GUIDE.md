@@ -103,5 +103,17 @@ All 19 tests will run and show green `PASSED`.
 
 ---
 
+## 🌐 Deploying on Netlify
+
+1. Connect the GitHub repository (`LearnGraph-AI`) to **Netlify**.
+2. Netlify will automatically read [netlify.toml](file:///c:/CT-2/Personalized_learning/netlify.toml):
+   - **Base directory:** `frontend`
+   - **Build command:** `npm run build`
+   - **Publish directory:** `dist`
+   - **SPA Redirects:** `/* -> /index.html (200)` via both `netlify.toml` and `frontend/public/_redirects` (fixes "Page Not Found" on `/login`, `/register`, and `/admin`).
+3. *(Optional)* If you also host the FastAPI backend separately (e.g., Render/Railway), set environment variable `VITE_API_URL` in Netlify to your backend URL. If left unset, Login, Student Sign Up, and Admin Dashboard automatically run in **Cloud Browser Sync** mode.
+
+---
+
 ## 🛑 How to Stop the Servers
 In each terminal tab in VS Code, press **`Ctrl + C`** to stop the server.

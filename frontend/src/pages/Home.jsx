@@ -10,7 +10,7 @@ import {
 } from '../components/Icons';
 
 export default function Home() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
 
   return (
     <div className="home-page">
@@ -25,8 +25,8 @@ export default function Home() {
               </p>
               <div className="hero-cta">
                 {user ? (
-                  <Link to="/dashboard" className="btn btn-primary btn-lg">
-                    <span>Go to Dashboard</span>
+                  <Link to={isAdmin ? '/admin' : '/dashboard'} className="btn btn-primary btn-lg">
+                    <span>{isAdmin ? 'Open Admin Portal' : 'Go to Dashboard'}</span>
                     <ArrowRightIcon size={18} />
                   </Link>
                 ) : (
@@ -35,9 +35,9 @@ export default function Home() {
                       <span>Start Learning</span>
                       <ArrowRightIcon size={18} />
                     </Link>
-                    <a href="#how-it-works" className="btn btn-secondary btn-lg">
-                      Explore How It Works
-                    </a>
+                    <Link to="/login" className="btn btn-secondary btn-lg">
+                      Sign In
+                    </Link>
                   </>
                 )}
               </div>
